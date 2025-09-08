@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Audio Analyzer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f172a; --bg-glass: rgba(30, 41, 59, 0.5); --border-color: rgba(71, 85, 105, 0.6);
+            --accent-color: #22c55e; --accent-hover: #16a34a; --text-light: #cbd5e1; --text-heading: #f1f5f9;
+        }
+        body {
+            background-color: var(--bg-dark); font-family: 'Inter', sans-serif; color: var(--text-light);
+            background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.05) 1px, transparent 0);
+            background-size: 2rem 2rem;
+        }
+        .glass-card {
+            background: var(--bg-glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+        .btn {
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1); display: inline-flex;
+            align-items: center; justify-content: center; gap: 0.5rem;
+        }
+        .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(0, 0, 0, 0.25); }
+        .btn:disabled { cursor: not-allowed; opacity: 0.5; }
+        .tab {
+            cursor: pointer; padding: 0.75rem 1.5rem; border-bottom: 2px solid transparent;
+            position: relative; color: var(--text-light);
+        }
+        .tab::after {
+            content: ''; position: absolute; bottom: -2px; left: 0; right: 0; height: 2px;
+            background-color: var(--accent-color); transform: scaleX(0); transition: transform 0.3s ease;
+        }
+        .tab-active { color: var(--text-heading); }
+        .tab-active::after { transform: scaleX(1); }
+        input[type="number"], input[type="text"] {
+            background-color: #1e293b; border: 1px solid var(--border-color);
+            border-radius: 0.5rem; padding: 0.5rem 0.75rem;
+        }
+        .stat-card {
+            background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color);
+            transition: all 0.2s ease-in-out;
+        }
+        .stat-card:hover { transform: translateY(-4px); border-color: var(--accent-color); }
+        .plot-thumbnail {
+            transition: transform 0.2s ease, box-shadow 0.2s ease; cursor: pointer;
+            border: 2px solid var(--border-color);
+        }
+        .plot-thumbnail:hover { transform: scale(1.03); box-shadow: 0 8px 20px rgba(0,0,0,0.4); }
+        #modal-image { transform-origin: center center; transition: transform 0.2s ease-out; }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="container mx-auto p-4 md:p-8 max-w-6xl">
+        <header class="text-center mb-12">
+            <h1 class="text-4xl sm:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-green-300 via-green-400 to-green-500 mb-2">
+                Advanced Audio Analyzer
+            </h1>
+            <p class="text-lg text-gray-400">Analyze real, recorded, or simulated audio signals with precision.</p>
+        </header>
+
+        <main>
+            <!-- Error Container -->
+            <div id="error-container" class="hidden bg-red-900/50 border border-red-700 text-red-300 px-4 py-3 rounded-lg relative mb-6" role="alert">
+                <strong class="font-bold">Error: </strong>
+                <span id="error-message" class="block sm:inline"></span>
+            </div>
+
+            <!-- Main Control Panel -->
+            <div class="glass-card p-6 md:p-8 mb-8">
+                <div class="border-b-2 border-slate-700/60 mb-6">
+                    <nav class="flex -mb-px" aria-label="Tabs"><button id="tab-real" class="tab tab-active">Real Audio</button><button id="tab-simulated" class="tab">Simulated Audio</button></nav>
+                </div>
+                <div id="panel-real">
+                    <h2 class="text-2xl font-semibold text-heading mb-6">1. Provide Real Audio Source</h2>
+                    <div class="grid md:grid-cols-2 gap-8 items-start">
+                        <div class="space-y-4">
+                            <h3 class="text-lg font-medium text-heading flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>Upload a File (.wav, .mp3)</h3>
+                            <form id="upload-form" class="space-y-4">
+                                <input type="file" id="audio-file" name="audio_data" accept="audio/*" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-slate-700 file:text-white hover:file:bg-slate-600 transition-colors cursor-pointer"/>
+                                <button type="submit" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-2.5 px-4 rounded-lg btn"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd" /></svg>Analyze Uploaded File</button>
+                            </form>
+                        </div>
+                        <div class="space-y-4">
+                             <h3 class="text-lg font-medium text-heading flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" /></svg>Or Record Live Audio</h3>
+                            <div class="flex gap-4"><button id="record-btn" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 px-4 rounded-lg btn">Record 5s</button><button id="analyze-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-lg btn" disabled>Analyze Recording</button></div>
+                            <p id="record-status" class="text-sm text-gray-400 text-center h-5 transition-all"></p>
+                        </div>
+                    </div>
+                </div>
+                <div id="panel-simulated" class="hidden">
+                     <h2 class="text-2xl font-semibold text-heading mb-6">1. Define Simulation Parameters</h2>
+                     <form id="simulate-form" class="space-y-6">
+                        <div id="source-cards-container" class="space-y-4"></div>
+                        <div class="pt-4 border-t border-slate-700/60"><button type="button" id="add-source-btn" class="w-full bg-slate-600 hover:bg-slate-700 text-white font-bold py-2.5 px-4 rounded-lg btn"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>Add Signal Source</button></div>
+                        <div class="p-4 bg-slate-900/50 rounded-lg"><label for="noise_amp" class="block text-sm font-medium mb-1">Background Noise Amplitude</label><input type="number" id="noise_amp" value="0.1" step="0.05" class="w-full"></div>
+                        <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-4 rounded-lg btn"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M5 4a1 1 0 00-2 0v7.268a2 2 0 000 3.464V16a1 1 0 102 0v-1.268a2 2 0 000-3.464V4zM11 4a1 1 0 10-2 0v1.268a2 2 0 000 3.464V16a1 1 0 102 0V8.732a2 2 0 000-3.464V4zM16 3a1 1 0 011 1v7.268a2 2 0 010 3.464V16a1 1 0 11-2 0v-1.268a2 2 0 010-3.464V4a1 1 0 011-1z" /></svg>Analyze Simulated Signal</button>
+                     </form>
+                </div>
+            </div>
+
+            <!-- Loader -->
+            <div id="loader" class="hidden text-center py-8">
+                <svg class="animate-spin h-10 w-10 text-green-500 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                <p class="mt-4 text-white text-lg font-semibold">Analyzing... Please wait.</p>
+            </div>
+            
+            <!-- Results Container -->
+            <div id="results-container" class="hidden glass-card p-6 md:p-8">
+                <div class="flex flex-wrap justify-between items-center border-b-2 border-slate-700/60 pb-4 mb-6 gap-4">
+                    <h2 class="text-2xl font-semibold text-heading">2. Analysis Report</h2>
+                    <button id="clear-btn" class="bg-slate-600 hover:bg-slate-700 text-white font-bold py-2 px-4 rounded-lg btn text-sm">Clear Results</button>
+                </div>
+                <div class="space-y-8">
+                    <div>
+                        <h3 class="text-xl font-medium text-heading mb-4">Acoustic Metrics & Findings</h3>
+                        <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            <div class="stat-card p-4 rounded-lg text-center"><h4 class="font-semibold text-white mb-1">Leq</h4><p class="text-xs text-gray-400 mb-2">(Equivalent Level)</p><p id="metric-leq" class="font-mono text-2xl font-bold text-green-400"></p></div>
+                            <div class="stat-card p-4 rounded-lg text-center"><h4 class="font-semibold text-white mb-1">L10</h4><p class="text-xs text-gray-400 mb-2">(Peak Level)</p><p id="metric-l10" class="font-mono text-2xl font-bold text-yellow-400"></p></div>
+                            <div class="stat-card p-4 rounded-lg text-center"><h4 class="font-semibold text-white mb-1">L90</h4><p class="text-xs text-gray-400 mb-2">(Background Level)</p><p id="metric-l90" class="font-mono text-2xl font-bold text-blue-400"></p></div>
+                            <div class="stat-card md:col-span-2 lg:col-span-1 p-4 rounded-lg"><h4 class="font-semibold text-white text-center mb-2">Dominant Frequencies</h4><div id="peaks-list" class="flex flex-col items-center justify-center font-mono text-sm space-y-2"></div></div>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-medium text-heading mb-4">Analysis Plots</h3>
+                        <div id="plots-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <!-- Modal for Plot Viewing -->
+    <div id="modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50 transition-opacity duration-300">
+        <div class="relative w-full h-full max-w-6xl max-h-screen p-8">
+            <button id="modal-close-btn" class="absolute top-0 right-0 m-2 text-white bg-red-600 hover:bg-red-700 rounded-full p-2 z-20 h-10 w-10 flex items-center justify-center btn">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+            <div class="overflow-hidden w-full h-full flex items-center justify-center bg-slate-900/50 rounded-lg">
+               <img id="modal-image" src="" class="cursor-move max-w-full max-h-full block">
+            </div>
+            <a id="modal-download-btn" href="#" download="plot.png" class="absolute bottom-2 right-2 bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg btn">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                Download
+            </a>
+        </div>
+    </div>
+    
+    <!-- NEW FOOTER SECTION -->
+    <footer class="mt-16 py-8 border-t border-slate-700/60">
+        <div class="container mx-auto px-4 text-center text-slate-400">
+            <p class="text-lg font-semibold text-slate-200 mb-2">Developed by Dev Pratap Singh</p>
+            <p class="mb-4">Building thoughtful web experiences.</p>
+            <div class="flex justify-center items-center space-x-6 my-4">
+                <a href="mailto:devpratapsingh8902@gmail.com" title="Email" class="hover:text-green-400 transition-colors">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                </a>
+                <a href="https://github.com/DevPS326" target="_blank" rel="noopener noreferrer" title="GitHub" class="hover:text-green-400 transition-colors">
+                    <svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2C6.477 2 2 6.477 2 12c0 4.418 2.865 8.168 6.839 9.492.5.092.682-.217.682-.482 0-.237-.009-.868-.014-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.031-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.203 2.398.1 2.651.64.7 1.03 1.595 1.03 2.688 0 3.848-2.338 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.001 10.001 0 0022 12c0-5.523-4.477-10-10-10z" clip-rule="evenodd"></path></svg>
+                </a>
+                <a href="https://www.linkedin.com/in/devpratapsingh300/" target="_blank" rel="noopener noreferrer" title="LinkedIn" class="hover:text-green-400 transition-colors">
+                    <svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"></path></svg>
+                </a>
+            </div>
+            <p class="text-sm mt-6">© 2025 Dev Pratap Singh. All rights reserved.</p>
+        </div>
+    </footer>
+
+
+    <script>
+        // --- WAV ENCODER WORKER --- (Self-contained, unchanged)
+        const workerScript=`let recLength=0,recBuffers=[],sampleRate;this.onmessage=function(e){switch(e.data.command){case"init":init(e.data.config);break;case"record":record(e.data.buffer);break;case"exportWAV":exportWAV(e.data.type);break;case"clear":clear()}};function init(e){sampleRate=e.sampleRate}function record(e){recBuffers.push(e[0]),recLength+=e[0].length}function exportWAV(e){let r=mergeBuffers(recBuffers,recLength),t=encodeWAV(r);this.postMessage(new Blob([t],{type:e}))}function clear(){recLength=0,recBuffers=[]}function mergeBuffers(e,r){let t=new Float32Array(r),o=0;for(let n=0;n<e.length;n++)t.set(e[n],o),o+=e[n].length;return t}function floatTo16BitPCM(e,r,t){for(let o=0;o<t.length;o++,r+=2){let n=Math.max(-1,Math.min(1,t[o]));e.setInt16(r,n<0?32768*n:32767*n,!0)}}function writeString(e,r,t){for(let o=0;o<t.length;o++)e.setUint8(r+o,t.charCodeAt(o))}function encodeWAV(e){let r=new ArrayBuffer(44+2*e.length),t=new DataView(r);return writeString(t,0,"RIFF"),t.setUint32(4,36+2*e.length,!0),writeString(t,8,"WAVE"),writeString(t,12,"fmt "),t.setUint32(16,16,!0),t.setUint16(20,1,!0),t.setUint16(22,1,!0),t.setUint32(24,sampleRate,!0),t.setUint32(28,2*sampleRate,!0),t.setUint16(32,2,!0),t.setUint16(34,16,!0),writeString(t,36,"data"),t.setUint32(40,2*e.length,!0),floatTo16BitPCM(t,44,e),t}`;
+        function AudioRecorder(e,r){let t=r||{},o=t.bufferLen||4096;this.context=e.context,this.node=(this.context.createScriptProcessor||this.context.createJavaScriptNode).call(this.context,o,1,1);const n=new Worker(URL.createObjectURL(new Blob([workerScript],{type:"application/javascript"})));this.worker=n,this.worker.postMessage({command:"init",config:{sampleRate:this.context.sampleRate}}),this.node.onaudioprocess=e=>{this.recording&&this.worker.postMessage({command:"record",buffer:[e.inputBuffer.getChannelData(0)]})},this.record=()=>{this.recording=!0},this.stop=()=>{this.recording=!1},this.clear=()=>{this.worker.postMessage({command:"clear"})},this.exportWAV=e=>{this.worker.onmessage=r=>e(r.data),this.worker.postMessage({command:"exportWAV",type:"audio/wav"})},e.connect(this.node),this.node.connect(this.context.destination)}
+
+        // --- GLOBAL VARIABLES & DOM ELEMENTS ---
+        let audioContext, recorder, recordedAudioBlob=null, countdownInterval, recordingStream;
+        const uploadForm=document.getElementById("upload-form"),audioFileInput=document.getElementById("audio-file"),recordBtn=document.getElementById("record-btn"),analyzeBtn=document.getElementById("analyze-btn"),recordStatus=document.getElementById("record-status"),loader=document.getElementById("loader"),resultsContainer=document.getElementById("results-container"),plotsGrid=document.getElementById("plots-grid"),clearBtn=document.getElementById("clear-btn"),metricLeq=document.getElementById("metric-leq"),metricL10=document.getElementById("metric-l10"),metricL90=document.getElementById("metric-l90"),peaksList=document.getElementById("peaks-list"),errorContainer=document.getElementById("error-container"),errorMessage=document.getElementById("error-message"),tabReal=document.getElementById("tab-real"),tabSimulated=document.getElementById("tab-simulated"),panelReal=document.getElementById("panel-real"),panelSimulated=document.getElementById("panel-simulated"),simulateForm=document.getElementById("simulate-form"),addSourceBtn=document.getElementById("add-source-btn"),sourceCardsContainer=document.getElementById("source-cards-container"),modal=document.getElementById("modal"),modalImage=document.getElementById("modal-image"),modalCloseBtn=document.getElementById("modal-close-btn"),modalDownloadBtn=document.getElementById("modal-download-btn");
+        
+        // --- DYNAMIC CARD & MODAL LOGIC ---
+        let sourceIdCounter=0;
+        function createSourceCard(e="",r="",t=""){sourceIdCounter++;const o=`source-card-${sourceIdCounter}`,n=document.createElement("div");n.id=o,n.className="source-card p-4 bg-slate-900/50 rounded-lg grid grid-cols-1 md:grid-cols-7 gap-4 items-center",n.innerHTML=`<div class="md:col-span-2"><label class="block text-sm font-medium mb-1">Source Name</label><input type="text" value="${e}" placeholder="e.g., Motor" class="w-full source-name"></div><div class="md:col-span-2"><label class="block text-sm font-medium mb-1">Frequency (Hz)</label><input type="number" value="${r}" step="0.1" placeholder="e.g., 60.0" class="w-full source-freq"></div><div class="md:col-span-2"><label class="block text-sm font-medium mb-1">Amplitude</label><input type="number" value="${t}" step="0.1" placeholder="e.g., 0.5" class="w-full source-amp"></div><div class="md:col-span-1 flex items-end justify-center h-full"><button type="button" class="remove-source-btn p-2 text-red-400 hover:bg-red-900/50 rounded-full transition-colors"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button></div>`,sourceCardsContainer.appendChild(n),n.querySelector(".remove-source-btn").addEventListener("click",()=>n.remove())}
+        
+        function openModal(e,r){modalImage.src=e,modalDownloadBtn.href=e,modalDownloadBtn.download=`${r}_plot.png`,modal.classList.remove("hidden"),resetZoomPan()}
+        function closeModal(){modal.classList.add("hidden"),modalImage.src=""}
+        
+        let scale=1,panning=!1,pointX=0,pointY=0,start={x:0,y:0};function resetZoomPan(){scale=1,pointX=0,pointY=0,start={x:0,y:0},updateTransform()}function updateTransform(){modalImage.style.transform=`translate(${pointX}px, ${pointY}px) scale(${scale})`}
+        modalImage.addEventListener("mousedown",e=>{e.preventDefault(),start={x:e.clientX-pointX,y:e.clientY-pointY},panning=!0});
+        modalImage.addEventListener("mouseup",()=>panning=!1),modalImage.addEventListener("mouseleave",()=>panning=!1),modalImage.addEventListener("mousemove",e=>{e.preventDefault(),panning&&(pointX=e.clientX-start.x,pointY=e.clientY-start.y,updateTransform())}),modalImage.addEventListener("wheel",e=>{e.preventDefault();let r=e.deltaY<0?.1:-.1;scale=Math.min(Math.max(.5,scale+r),4),updateTransform()});
+
+        // --- EVENT LISTENERS ---
+        document.addEventListener("DOMContentLoaded",()=>{createSourceCard("Motor","60.0","0.4"),createSourceCard("Gearbox","720.0","0.7")});
+        addSourceBtn.addEventListener("click",()=>createSourceCard()),uploadForm.addEventListener("submit",handleUploadSubmit),recordBtn.addEventListener("click",startRecording),analyzeBtn.addEventListener("click",handleAnalyzeRecording),clearBtn.addEventListener("click",()=>clearResults(!0)),simulateForm.addEventListener("submit",handleSimulateSubmit),tabReal.addEventListener("click",()=>switchTab("real")),tabSimulated.addEventListener("click",()=>switchTab("simulated")),modalCloseBtn.addEventListener("click",closeModal);
+
+        // --- CORE FUNCTIONS (MODIFIED)---
+        function handleSimulateSubmit(e){e.preventDefault();const r=[];document.querySelectorAll(".source-card").forEach(e=>{const t=e.querySelector(".source-name").value,o=e.querySelector(".source-freq").value,n=e.querySelector(".source-amp").value;o&&n&&r.push({name:t,freq:o,amp:n})});const t=document.getElementById("noise_amp").value;runAnalysis("/analyze_simulated",JSON.stringify({sources:r,noise_amp:t}),"application/json")}
+        async function runAnalysis(e,r,t=""){showLoader(!0),hideError(),clearResults(!1);try{const o={method:"POST",body:r};t&&(o.headers={"Content-Type":t});const n=await fetch(e,o),s=await n.json();if(!n.ok)throw new Error(s.error||`Server responded with status ${n.status}`);displayResults(s)}catch(i){console.error("Analysis Error:",i),showError(i.message)}finally{showLoader(!1)}}
+        
+        function displayResults(data) {
+            metricLeq.textContent = data.metrics.Leq;
+            metricL10.textContent = data.metrics.L10;
+            metricL90.textContent = data.metrics.L90;
+            
+            peaksList.innerHTML = "";
+            if (data.peaks && data.peaks.length > 0) {
+                data.peaks.forEach(peakText => {
+                    const peakElement = document.createElement("div");
+                    peakElement.className = "bg-slate-700/50 text-slate-300 text-sm font-semibold px-3 py-1 rounded-full";
+                    peakElement.textContent = peakText;
+                    peaksList.appendChild(peakElement);
+                });
+            } else {
+                peaksList.innerHTML = "<p class='text-gray-400'>No significant peaks found.</p>";
+            }
+
+            plotsGrid.innerHTML = ""; 
+            const plotOrder = {'time': 'Time-History','spectrogram': 'Spectrogram','fft': 'Frequency Spectrum (FFT)','octave': 'Octave Band Analysis'};
+            
+            for(const key in plotOrder) {
+                if(data.plot_urls[key]) {
+                    const title = plotOrder[key], url = data.plot_urls[key], thumbnail = document.createElement('div');
+                    thumbnail.innerHTML = `<div class="bg-slate-800/50 p-2 rounded-lg"><h4 class="font-semibold text-center text-white mb-2">${title}</h4><img src="${url}?t=${new Date().getTime()}" alt="${title}" class="plot-thumbnail w-full rounded-md object-cover"></div>`;
+                    thumbnail.querySelector('img').addEventListener('click', () => openModal(url, key));
+                    plotsGrid.appendChild(thumbnail);
+                }
+            }
+            resultsContainer.classList.remove("hidden");
+        }
+        
+        function switchTab(e){"real"==e?(tabReal.classList.add("tab-active"),tabSimulated.classList.remove("tab-active"),panelReal.classList.remove("hidden"),panelSimulated.classList.add("hidden")):(tabReal.classList.remove("tab-active"),tabSimulated.classList.add("tab-active"),panelReal.classList.add("hidden"),panelSimulated.classList.remove("hidden")),clearResults()}
+        function handleUploadSubmit(e){e.preventDefault();const r=audioFileInput.files[0];if(!r)return void showError("Please select an audio file first.");const t=new FormData;t.append("audio_data",r),runAnalysis("/analyze",t)}
+        async function startRecording(){if(recordBtn.disabled)return;hideError(),setRecordingState(!0);try{const e=await navigator.mediaDevices.getUserMedia({audio:!0});audioContext=new(window.AudioContext||window.webkitAudioContext);const r=audioContext.createMediaStreamSource(e);recorder=new AudioRecorder(r,{numChannels:1}),recorder.record(),recordingStream=e,startCountdown(5)}catch(t){showError("Could not access microphone. Please check permissions."),setRecordingState(!1)}}
+        function startCountdown(e){let r=e;recordStatus.textContent=`Recording... ${r}s`,countdownInterval=setInterval(async()=>{--r,recordStatus.textContent=`Recording... ${r}s`,r<=0&&(clearInterval(countdownInterval),recorder.stop(),recordingStream.getTracks().forEach(e=>e.stop()),recorder.exportWAV(e=>{recordedAudioBlob=e}),recorder.clear(),recordStatus.textContent="Recording finished. Ready to analyze.",setRecordingState(!1,!0))},1e3)}
+        function handleAnalyzeRecording(){if(!recordedAudioBlob)return void showError("Please record some audio first.");const e=new FormData;e.append("audio_data",recordedAudioBlob,"recording.wav"),runAnalysis("/analyze",e)}
+        function setRecordingState(e,r=!1){recordBtn.disabled=e,analyzeBtn.disabled=!r,e?recordBtn.textContent="Recording...":(clearInterval(countdownInterval),recordBtn.textContent="Record 5s")}
+        function showLoader(e){loader.classList.toggle("hidden",!e)}
+        function clearResults(e=!0){resultsContainer.classList.add("hidden"),plotsGrid.innerHTML="",e&&(audioFileInput.value="",recordedAudioBlob=null,analyzeBtn.disabled=!0,recordStatus.textContent="",hideError())}
+        function showError(e){errorMessage.textContent=e,errorContainer.classList.remove("hidden")}
+        function hideError(){errorContainer.classList.add("hidden")}
+    </script>
+</body>
+</html>
+
